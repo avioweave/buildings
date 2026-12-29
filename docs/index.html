@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AvioWeave Buildings demo</title>
+<link rel="stylesheet" href="demo.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+<header>
+  <h1>AvioWeave Buildings <small>demo</small></h1>
+  <p class="lede">Procedural buildings from a footprint, height, roof, zoning, type and year built. Drag to orbit,
+    right-drag to pan, scroll to zoom. <a href="https://github.com/lewismoten/avioweave-buildings#readme">How to use it</a></p>
+</header>
+<main>
+  <figure class="view" id="view">
+    <canvas id="scene" tabindex="0" aria-label="3D view of the generated buildings"></canvas>
+    <p class="nogl" hidden>This browser can't draw 3D (no WebGL 2), so the buildings can't be shown.</p>
+    <div id="labels" aria-hidden="true"></div>
+    <output id="stats" class="stats"></output>
+  </figure>
+  <aside class="side">
+    <fieldset class="grp">
+      <legend>View</legend>
+      <label>Scene <select id="viewSel">
+        <option value="single">One building</option>
+        <option value="lods">LOD 0-3 side by side</option>
+        <option value="eras">Same footprint, every style band</option>
+        <option value="catalog">Every building type</option>
+        <option value="holidays">Christmas vs Halloween</option>
+        <option value="street">Street block (mixed)</option>
+        <option value="mainstreet">Main Street 1900s vs 2020s strip</option>
+        <option value="stress">2,000 buildings (stress)</option>
+      </select></label>
+    </fieldset>
+    <fieldset class="grp" id="grp-building">
+      <legend>Building</legend>
+      <label>Type <select id="type"></select></label>
+      <label>Zoning <select id="zoning"></select></label>
+      <label>Built in <input type="range" id="decade" min="1870" max="2020" step="10" value="1950"> <span id="decadeOut"></span></label>
+      <label>Footprint <select id="footprint">
+        <option value="rect">Rectangle</option><option value="L">L shape</option><option value="U">U shape</option>
+        <option value="T">T shape</option><option value="irregular">Irregular (sample)</option><option value="courtyard">Courtyard (with hole)</option>
+        <option value="octagon">Octagon</option><option value="wide">Wide box</option><option value="type">Type default size</option>
+      </select></label>
+      <label>Height <input type="range" id="height" min="0" max="80" step="0.5" value="0"> <span id="heightOut"></span></label>
+    </fieldset>
+    <fieldset class="grp">
+      <legend>Roof</legend>
+      <label>Shape <select id="roof"></select></label>
+      <label>Pitch <input type="range" id="pitch" min="0" max="60" step="1" value="0"> <span id="pitchOut"></span></label>
+    </fieldset>
+    <fieldset class="grp">
+      <legend>Look</legend>
+      <label>Detail <select id="lod"><option value="0">LOD 0 (close)</option><option value="1">LOD 1</option><option value="2">LOD 2</option><option value="3">LOD 3 (far box)</option><option value="auto">Auto by distance</option></select></label>
+      <label>Time <input type="range" id="hour" min="0" max="24" step="0.25" value="14"> <span id="hourOut"></span></label>
+      <label>Holiday <select id="holiday"><option value="none">None</option><option value="christmas">Christmas</option><option value="halloween">Halloween</option></select></label>
+      <label class="row"><input type="checkbox" id="nightLights" checked> Lights on at night</label>
+      <label>Seed <input type="number" id="seed" value="7" min="0" step="1"> <button type="button" id="randomize">Randomize</button></label>
+    </fieldset>
+    <pre id="specOut" class="spec" aria-live="polite"></pre>
+  </aside>
+</main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

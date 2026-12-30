@@ -11,7 +11,7 @@ path merges thousands of buildings into a single draw call.
 Part of the AvioWeave family; the first user is AvioWeave Sim (the Warren County, Virginia sim). The library takes
 parameters only: no addresses, names, network access or real-world data. Same input + same seed = the same building.
 
-Status: **0.1.0**, private on Forgejo. Working name; Lewis may rename it.
+Status: **0.1.0**, public on GitHub.
 
 ![Every building type at LOD 0](docs/screenshots/types-lod0.jpg)
 

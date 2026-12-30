@@ -1,5 +1,8 @@
 # AvioWeave Buildings
 
+<img src="icon.svg" width="72" height="72" alt="icon" align="right">
+
+
 Procedural buildings for three.js. Give it a footprint, a height, a roof, the zoning, a building type and the year
 it was built, and it returns a building that looks like one — walls with windows and doors, a real roof (gable, hip,
 gambrel, mansard, shed, arched, pyramid, sawtooth or flat with parapet), trims, porches, chimneys, signs and the

@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import {
   VERSION, CATALOG, TYPE_KEYS, ZONINGS, ROOF_SHAPES, ERAS, eraForYear, generateBuilding, generateBuildingLOD, createBuildingBatch,
   setLighting, getTextures, resolveSpec, publicSpec, makeRng,
-} from '../src/index.js';
+} from './src/index.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');

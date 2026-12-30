@@ -118,6 +118,8 @@ down to LOD 2 or 3.
 | `civic` | Civic building | flat, hip | entry canopy, flagpole | public |
 | `fire_station` | Fire station | flat, gable | apparatus bay doors, hose tower, flagpole | fire, firehouse |
 | `police` | Police station | flat | entry canopy, flagpole, roof mech | police_station |
+| `jail` | Jail / detention center | flat, hip | narrow security-slit windows, perimeter fence with razor wire, corner watchtower | detention, correctional |
+| `prison` | Prison (state through supermax — a size tier of `jail`, not a separate catalog key) | flat | same fence/watchtower/slit-window look at a larger scale | penitentiary, corrections, supermax |
 | `church` | Church | steep gable | steeple at the gable end, tall windows, steps | chapel, cathedral, place_of_worship |
 | `train_station` | Train station (depot) | hip, gable (deep eaves) | platform, platform canopies, chimney | depot, railway_station, station |
 | `terminal` | Airport terminal | flat | curtain wall, curb canopy, roof mech | airport_terminal |
@@ -129,6 +131,7 @@ down to LOD 2 or 3.
 | `shed` | Garage / shed | gable, shed | garage door | garage, carport, hut |
 | `winery` | Winery | gable, hip | covered terrace, barrels, chimney | vineyard |
 | `golf_course` | Golf clubhouse (fairways belong to the terrain) | hip, gable | terrace, cart shed, chimney | clubhouse, golf |
+| `gatehouse` | Park gatehouse / entrance booth (tiny, not a scaled-down version of another type) | hip, pyramid | glazed ticket window, striped boom gate | entrance_booth, tollbooth, gate_house |
 | `gazebo` | Gazebo (octagonal, open) | pyramid | rails, octagonal roof, finial | bandstand |
 | `picnic_pavilion` | Picnic pavilion (open-sided) | gable, hip | posts, open gables, picnic tables | pavilion, shelter |
 | `park` | Park furniture in the footprint | – | path, benches, lamps, playground, restroom when it fits | playground |

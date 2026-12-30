@@ -186,6 +186,54 @@ test('privacy: specs carry no addresses or names, only parameters', () => {
   assert.ok(!/Main St|Smith/.test(json));
 });
 
+test('security/emergency/civic types render distinguishing features, not a blank box', () => {
+  const fpFor = (type) => { const [l, w] = CATALOG[type].size; return [[-l / 2, -w / 2], [l / 2, -w / 2], [l / 2, w / 2], [-l / 2, w / 2]]; };
+  const box = (type, opts = {}) => buildBuildingData(resolveSpec({ footprint: fpFor(type), type, seed: 7, yearBuilt: 2005, ...opts }), 0);
+
+  // fire_station: apparatus bay ground mode + hose tower (already shipped; confirm it still renders both)
+  {
+    const spec = resolveSpec({ footprint: fpFor('fire_station'), type: 'fire_station', seed: 7, yearBuilt: 2005 });
+    assert.equal(CATALOG.fire_station.groundFront, 'apparatus', 'fire station front wall uses the apparatus-bay ground mode');
+    const d = buildBuildingData(spec, 0);
+    assert.ok(d.roofTop > spec.H + 1, 'hose tower rises above the main roof');
+    assert.ok(d.triangles > 200, 'fire station has real geometry, not a blank box');
+  }
+
+  // police: entry canopy + flagpole (already shipped; confirm features list and non-trivial geometry)
+  {
+    const d = box('police');
+    assert.deepEqual(CATALOG.police.features, ['entryCanopy', 'flagpole', 'roofMech']);
+    assert.ok(d.triangles > 150);
+  }
+
+  // hospital: flat roof always gets a penthouse, so roofTop must exceed the requested height
+  {
+    const spec = resolveSpec({ footprint: fpFor('hospital'), type: 'hospital', seed: 7, yearBuilt: 2005 });
+    const d = buildBuildingData(spec, 0);
+    assert.ok(d.roofTop > spec.H + 1, 'hospital penthouse/helipad rise above the main roof');
+  }
+
+  // jail / prison: narrow slit windows, perimeter fence + watchtower (new)
+  for (const type of ['jail', 'prison']) {
+    const spec = resolveSpec({ footprint: fpFor(type), type, seed: 7, yearBuilt: 2005 });
+    assert.ok(spec.window.ww < 0.7, `${type} windows are narrow security slits, not a normal grid`);
+    const d = buildBuildingData(spec, 0);
+    assert.ok(d.roofTop > spec.H + 1, `${type} watchtower rises above the main roof`);
+    const plain = buildBuildingData({ ...spec, features: [] }, 0);
+    assert.ok(d.triangles > plain.triangles, `${type} fence/tower add real geometry beyond the box`);
+  }
+  assert.ok(CATALOG.prison.size[0] > CATALOG.jail.size[0], 'prison is the larger tier of jail, not a smaller copy');
+
+  // gatehouse: tiny scale, ticket window + boom gate, distinct from every other type
+  {
+    const spec = resolveSpec({ footprint: fpFor('gatehouse'), type: 'gatehouse', seed: 7, yearBuilt: 2015 });
+    const d = buildBuildingData(spec, 0);
+    const plain = buildBuildingData({ ...spec, features: [] }, 0);
+    assert.ok(d.triangles > plain.triangles, 'gatehouse window + boom gate add geometry beyond a blank booth');
+    assert.ok(spec.area < 20, 'gatehouse footprint is much smaller than the other new types');
+  }
+});
+
 test('README lists every catalog type and every style band', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   for (const k of TYPE_KEYS) assert.ok(readme.includes('`' + k + '`'), `README row for ${k}`);

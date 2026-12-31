@@ -26,6 +26,7 @@
 <main>
   <figure class="view" id="view">
     <canvas id="scene" tabindex="0" aria-label="3D view of the generated buildings"></canvas>
+    <canvas id="planView" hidden aria-label="Top-down floor plan of the generated layout"></canvas>
     <p class="nogl" hidden>This browser can't draw 3D (no WebGL 2), so the buildings can't be shown.</p>
     <div id="labels" aria-hidden="true"></div>
     <output id="stats" class="stats"></output>
@@ -67,6 +68,7 @@
       <label>Time <input type="range" id="hour" min="0" max="24" step="0.25" value="14"> <span id="hourOut"></span></label>
       <label>Holiday <select id="holiday"><option value="none">None</option><option value="christmas">Christmas</option><option value="halloween">Halloween</option></select></label>
       <label class="row"><input type="checkbox" id="nightLights" checked> Lights on at night</label>
+      <label class="row"><input type="checkbox" id="planViewToggle"> Show interior floor plan</label>
       <label>Seed <input type="number" id="seed" value="7" min="0" step="1"> <button type="button" id="randomize">Randomize</button></label>
     </fieldset>
     <pre id="specOut" class="spec" aria-live="polite"></pre>

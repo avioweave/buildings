@@ -12,3 +12,7 @@ export { SCHEDULES, litShare, nightFactor, holidayForDate } from './schedule.js'
 export { LAYERS as TEXTURE_LAYERS, generateTextures } from './textures.js';
 export { fromSimRecord, fromSimTile, SIM_ARCHETYPES, SIM_ROOFS } from './sim.js';
 export { makeRng, mixSeed, hashString } from './rng.js';
+export {
+  LAYOUT_FAMILIES, familyForType, residentialLayout, churchLayout, resolveLayout, layoutFromSpec,
+  reachableIds, roomsOverlap, validateLayout, windowHint,
+} from './layout.js';

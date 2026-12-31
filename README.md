@@ -226,12 +226,66 @@ NODE_PATH=/path/to/node_modules node test/browser-demo.mjs http://127.0.0.1:1873
 The browser check loads the demo in headless Chromium (SwiftShader, or `--gpu` for Vulkan), renders every type and
 scene, fails on any page error or a flat-colour frame, measures the stress scene and writes `results.json`.
 
+## Interior layout rules
+
+`src/layout.js` is a standalone, framework-agnostic room-graph engine (pure data, no `three`
+dependency) for building types that have real interior rules: **residential** (`house`,
+`duplex`, `townhouse`, `apartment`) and **church**. It takes a footprint size (plus a few knobs:
+bedroom count, master suite, floors, basement) and returns `{ rooms, doors, entry }` — rooms are
+rectangles in local (u, v) footprint metres with a `floor` index (-1 basement, 0 ground, 1
+upper), doors are the adjacency graph (including a `null` endpoint for the front door).
+
+```js
+import { residentialLayout, churchLayout, layoutFromSpec, validateLayout } from '@lewismoten/avioweave-buildings';
+
+const ranch = residentialLayout({ length: 14, width: 10, bedrooms: 3, masterSuite: true });
+// ranch.rooms: living (the entry) + kitchen (adjacent) + hallway + 2 bedrooms +
+// masterBedroom + ensuiteBath + walkInCloset + bathroom
+validateLayout(ranch); // { ok: true, errors: [] } — every room reachable, no overlaps
+
+const chapel = churchLayout({ length: 16, width: 28, bathrooms: 2, accessoryRooms: 1 });
+// chapel.rooms: vestibule (entry) + nave (pews lead to a pulpit zone) + 2 bathrooms + 1 accessory
+// room, all placed behind the pulpit
+
+// or derive the input straight from a resolveSpec()-shaped object:
+const { family, layout } = layoutFromSpec(resolveSpec({ type: 'house', footprint: myFootprint }));
+```
+
+Rules encoded (Lewis's own words, from `LAYOUT-RULES-ROADMAP.md`):
+- **Residential**: living room as the entry, kitchen adjacent to it, a hallway leading to
+  bedroom(s) and a bathroom; the master bedroom optionally gets its own ensuite bathroom and a
+  walk-in closet (reachable **only** through the master bedroom, never directly from the
+  hallway); stairs to a basement and/or 2nd floor are optional and carved out of the hallway
+  without ever overlapping it.
+- **Church**: one large nave filled with pews leading to a pulpit (a zone inside the nave, not a
+  separate room), plus a vestibule at the entry, with bathrooms and accessory rooms placed
+  behind the pulpit.
+
+Every rule is unit-tested in `test/layout.test.mjs`: every room reachable from the entry (BFS over
+the door graph), no two rooms on the same floor overlap, the bathroom/closet adjacency rules hold,
+and the two worked examples from the roadmap (a 3-bed/2-bath ranch; a one-nave church with a
+vestibule) produce the expected rooms. `windowHint(room)` is advisory per-room data (a church nave
+wants windows along both long walls, not the standard per-wall spacing rule) for a future pass to
+wire into `facade.js` — it is not yet consumed there.
+
+**Scope decision for this pass**: the exterior/massing generator (`build.js`) only ever builds one
+exterior shell per building — there is no floor/ceiling slab geometry, no separate interior wall
+height profile, and no per-room material/UV handling to hook real interior walls and doors into.
+Building actual 3D interior geometry is therefore a separate, larger task, not a drop-in addition
+to this one. This pass ships the room-graph rules + real test coverage + the data API
+(`layoutFromSpec`, exported from the package root for the sim/other repos to consume directly),
+plus a 2D top-down **plan-view overlay** in the live demo (toggle "Show interior floor plan" under
+Look) that renders the actual room graph per floor over the 3D exterior, so the capability is
+visible and demonstrable without pretending the walls are real.
+
 ## Limitations (honest list)
 
 - Roofs on irregular, non-orthogonal concave footprints use planes from the oriented bounding box, so some walls in
   notches rise to the roof plane; footprints with holes always get flat roofs. Orthogonal L/U/T shapes get proper
   cross gables, hips and valleys.
-- Façades are per-pixel windows on flat walls: there is no real window recess or interior; trims add depth only at LOD 0.
+- Façades are per-pixel windows on flat walls: there is no real window recess or interior (see "Interior layout rules"
+  below for the room-graph rules that are now implemented and tested, separately from this exterior rendering);
+  trims add depth only at LOD 0.
 - Windows are a regular grid per wall (centred); doors go on the front wall. There is no party-wall detection, so
   attached rows only lose side windows for townhouses and historic storefronts.
 - Some neighbouring bands look alike on houses with the same seed (pre-1900 vs 1900–1929; 1980s / 1990s / 2000s):

@@ -1,5 +1,15 @@
 # Buildings: formalizing the layout-rules engine
 
+## Status: shipped (residential + church)
+`src/layout.js` implements both families with real test coverage (`test/layout.test.mjs`, 12
+tests: reachability, no-overlap, bathroom/closet adjacency rules, the two worked examples below).
+Exported from the package root (`layoutFromSpec`, `residentialLayout`, `churchLayout`,
+`validateLayout`, etc.) for other repos/the sim to consume directly. See the README's "Interior
+layout rules" section for the API, the rules as implemented, and the scope decision on why this
+pass stops at the room-graph + a 2D plan-view demo overlay rather than real 3D interior geometry
+(the exterior/massing generator has no floor/ceiling-slab or per-room-material machinery to hook
+into yet — that's a separate, larger task).
+
 ## Why this matters
 Buildings already generates a real, recognizable procedural building from footprint/height/roof/
 zoning/type/year (see README) — the exterior/massing side is strong. Lewis separately gave real

@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import {
   VERSION, CATALOG, TYPE_KEYS, ZONINGS, ROOF_SHAPES, ERAS, eraForYear, generateBuilding, generateBuildingLOD, createBuildingBatch,
-  setLighting, getTextures, resolveSpec, publicSpec, makeRng,
+  setLighting, getTextures, resolveSpec, publicSpec, makeRng, layoutFromSpec, validateLayout, windowHint,
 } from './src/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -69,18 +69,20 @@ const rectOf = (L, W) => [[-L / 2, -W / 2], [L / 2, -W / 2], [L / 2, W / 2], [-L
 
 const state = {
   view: 'single', type: 'house', zoning: 'auto', decade: 1950, footprint: 'rect', height: 0, roof: 'auto', pitch: 0,
-  lod: '0', hour: 14, holiday: 'none', nightLights: true, seed: 7, stressCount: 2000,
+  lod: '0', hour: 14, holiday: 'none', nightLights: true, seed: 7, stressCount: 2000, planView: false,
 };
 function readUI() {
   state.view = $('viewSel').value; state.type = $('type').value; state.zoning = $('zoning').value;
   state.decade = Number($('decade').value); state.footprint = $('footprint').value; state.height = Number($('height').value);
   state.roof = $('roof').value; state.pitch = Number($('pitch').value); state.lod = $('lod').value; state.hour = Number($('hour').value);
   state.holiday = $('holiday').value; state.nightLights = $('nightLights').checked; state.seed = Number($('seed').value) || 0;
+  state.planView = $('planViewToggle').checked;
 }
 function writeUI() {
   $('viewSel').value = state.view; $('type').value = state.type; $('zoning').value = state.zoning; $('decade').value = state.decade;
   $('footprint').value = state.footprint; $('height').value = state.height; $('roof').value = state.roof; $('pitch').value = state.pitch;
   $('lod').value = state.lod; $('hour').value = state.hour; $('holiday').value = state.holiday; $('nightLights').checked = state.nightLights; $('seed').value = state.seed;
+  $('planViewToggle').checked = state.planView;
   labelsUI();
 }
 function decadeLabel(d) { const e = eraForYear(d); return `${d < 1900 ? 'pre-1900' : d + 's'} (${e.label})`; }
@@ -205,6 +207,7 @@ function build() {
   stats.buildMs = Math.round(performance.now() - t0);
   $('specOut').textContent = lastSpec ? JSON.stringify(trimSpec(lastSpec), null, 1) : '';
   applyLighting();
+  updatePlanView();
 }
 function trimSpec(s) {
   const { type, typeSource, zoning, eraLabel, decade, roofShape, pitchDeg, H, E, levels, groundH, upperH, area, footprintMode, features, holiday, decorate, warnings, seed } = s;
@@ -312,6 +315,58 @@ function stress(n) {
   camera.position.set(260, 210, 300); camera.near = 1; camera.far = 5000; camera.updateProjectionMatrix(); controls.update();
 }
 
+// ------------------------------------------------------------------ interior floor-plan view
+// Top-down 2D render of the layout-rules room graph (src/layout.js), for building types that
+// have layout rules (residential, church). Separate from the 3D scene: the exterior/massing
+// generator does not build real interior geometry yet (see README "Interior layout rules").
+const ROOM_COLORS = {
+  living: '#4a90d9', kitchen: '#d9a24a', hallway: '#8a97a3', bedroom: '#6fb79a', bathroom: '#c77dc7',
+  closet: '#b0a070', stairs: '#5a6672', basement: '#45586b', vestibule: '#9aa5ad', nave: '#5a8c5a', accessory: '#aa8f55',
+};
+function updatePlanView() {
+  const el = $('planView');
+  if (!state.planView || state.view !== 'single' || !lastSpec) { el.hidden = true; return; }
+  const out = layoutFromSpec(lastSpec);
+  if (!out) { el.hidden = true; return; }
+  el.hidden = false;
+  drawPlan(el, out);
+}
+function drawPlan(canvas, { family, layout }) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cw = canvas.clientWidth || 300, ch = canvas.clientHeight || 260;
+  canvas.width = cw * dpr; canvas.height = ch * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const floors = [...new Set(layout.rooms.map((r) => r.floor))].sort((a, b) => a - b);
+  const L = Math.max(...layout.rooms.map((r) => r.u1)), W = Math.max(...layout.rooms.map((r) => r.v1));
+  const pad = 10, gap = 8, labelH = 16;
+  const panelW = (cw - pad * 2 - gap * (floors.length - 1)) / floors.length;
+  const scale = Math.min(panelW / L, (ch - pad * 2 - labelH) / W);
+  const v = validateLayout(layout);
+  ctx.font = '11px ui-monospace, monospace';
+  floors.forEach((floor, fi) => {
+    const ox = pad + fi * (panelW + gap), oy = pad + labelH;
+    ctx.fillStyle = '#cdd8e0';
+    ctx.fillText(floor === 0 ? 'Ground floor' : floor < 0 ? `Basement ${floor}` : `Floor ${floor}`, ox, pad + 10);
+    for (const r of layout.rooms.filter((x) => x.floor === floor)) {
+      const x = ox + r.u0 * scale, y = oy + r.v0 * scale, w = (r.u1 - r.u0) * scale, h = (r.v1 - r.v0) * scale;
+      ctx.fillStyle = ROOM_COLORS[r.kind] || '#777'; ctx.globalAlpha = 0.85; ctx.fillRect(x, y, w, h);
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#0f1a24'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+      if (r.pulpit) { const p = r.pulpit; ctx.strokeStyle = '#2d4a2d'; ctx.lineWidth = 2; ctx.strokeRect(ox + p.u0 * scale, oy + p.v0 * scale, (p.u1 - p.u0) * scale, (p.v1 - p.v0) * scale); }
+      if (w > 30 && h > 12) { ctx.fillStyle = '#0f1a24'; ctx.font = `${Math.min(11, h * 0.35)}px ui-monospace, monospace`; ctx.fillText(r.name, x + 3, y + 12); }
+    }
+    for (const d of layout.doors) {
+      if (d.a == null || d.b == null) continue;
+      const ra = layout.rooms.find((x) => x.id === d.a), rb = layout.rooms.find((x) => x.id === d.b);
+      if (!ra || !rb || ra.floor !== floor || rb.floor !== floor) continue;
+      ctx.fillStyle = '#ffe08a'; ctx.beginPath(); ctx.arc(ox + d.u * scale, oy + d.v * scale, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+  ctx.fillStyle = v.ok ? '#7fd89a' : '#e08a8a';
+  ctx.fillText(`${family} layout: ${layout.rooms.length} rooms, ${v.ok ? 'valid (reachable, no overlaps)' : 'INVALID: ' + v.errors[0]}`, pad, ch - 4);
+}
+
 // ------------------------------------------------------------------ lighting by time of day
 function applyLighting() {
   const L = setLighting({ hour: state.hour });
@@ -370,7 +425,7 @@ function render() {
 function loop() { if (running) render(); requestAnimationFrame(loop); }
 
 // ------------------------------------------------------------------ events
-for (const id of ['viewSel', 'type', 'zoning', 'decade', 'footprint', 'height', 'roof', 'pitch', 'lod', 'holiday', 'nightLights', 'seed']) {
+for (const id of ['viewSel', 'type', 'zoning', 'decade', 'footprint', 'height', 'roof', 'pitch', 'lod', 'holiday', 'nightLights', 'seed', 'planViewToggle']) {
   $(id).addEventListener('input', () => { readUI(); labelsUI(); build(); });
 }
 $('hour').addEventListener('input', () => { readUI(); labelsUI(); applyLighting(); });

@@ -236,7 +236,7 @@ rectangles in local (u, v) footprint metres with a `floor` index (-1 basement, 0
 upper), doors are the adjacency graph (including a `null` endpoint for the front door).
 
 ```js
-import { residentialLayout, churchLayout, layoutFromSpec, validateLayout } from '@lewismoten/avioweave-buildings';
+import { residentialLayout, churchLayout, layoutFromSpec, validateLayout } from '@avioweave/buildings';
 
 const ranch = residentialLayout({ length: 14, width: 10, bedrooms: 3, masterSuite: true });
 // ranch.rooms: living (the entry) + kitchen (adjacent) + hallway + 2 bedrooms +

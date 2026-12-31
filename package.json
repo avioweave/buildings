@@ -1,5 +1,5 @@
 {
-  "name": "@lewismoten/avioweave-buildings",
+  "name": "@avioweave/buildings",
   "version": "0.1.0",
   "description": "AvioWeave Buildings: procedural buildings for three.js from a footprint, height, roof, zoning, building type and year built, with four levels of detail, PBR materials, day/night window lighting and Christmas/Halloween decorations, plus a batched path for tens of thousands of buildings. Part of the AvioWeave family.",
   "type": "module",
@@ -26,5 +26,6 @@
   "keywords": ["avioweave", "three", "threejs", "procedural", "buildings", "architecture", "level-of-detail", "pbr", "flight-simulator", "city"],
   "author": "Lewis Moten",
   "license": "MIT",
-  "repository": { "type": "git", "url": "ssh://git@git.lewismoten.com/lewismoten/avioweave-buildings.git" }
+  "repository": { "type": "git", "url": "git+https://github.com/avioweave/buildings.git" },
+  "homepage": "https://avioweave.github.io/buildings/"
 }

@@ -28,6 +28,10 @@ function assertFullyReachable(layout) {
   for (const r of layout.rooms) assert.ok(reached.has(r.id), `${r.name} not reachable from the entry`);
   assert.equal(reached.size, layout.rooms.length);
 }
+function assertInFootprint(layout, L, W) {
+  const v = validateLayout(layout, { L, W });
+  assert.ok(v.ok, v.errors.join('; '));
+}
 
 test('LAYOUT_FAMILIES lists exactly residential and church', () => {
   assert.deepEqual([...LAYOUT_FAMILIES].sort(), ['church', 'residential']);
@@ -57,6 +61,7 @@ test('known example: 3-bed / 2-bath ranch is a sane, fully-connected graph', () 
   const L = residentialLayout({ length: 14, width: 10, floors: 1, bedrooms: 3, masterSuite: true });
   assertFullyReachable(L);
   assertNoOverlaps(L);
+  assertInFootprint(L, 14, 10);
   const byKind = (k) => L.rooms.filter((r) => r.kind === k);
   assert.equal(byKind('living').length, 1, 'living room as the entry');
   assert.equal(byKind('kitchen').length, 1);
@@ -77,6 +82,7 @@ test('known example: one-nave church with vestibule is sane and fully connected'
   const L = churchLayout({ length: 16, width: 28, bathrooms: 2, accessoryRooms: 1 });
   assertFullyReachable(L);
   assertNoOverlaps(L);
+  assertInFootprint(L, 16, 28);
   const nave = L.rooms.find((r) => r.kind === 'nave');
   const vestibule = L.rooms.find((r) => r.kind === 'vestibule');
   assert.ok(nave && vestibule);
@@ -98,13 +104,27 @@ test('residential: every bedroom count 1-5, with/without a 2nd floor, with/witho
   for (const bedrooms of [1, 2, 3, 4, 5]) {
     for (const floors of [1, 2]) {
       for (const basement of [false, true]) {
-        const L = residentialLayout({ length: 10 + bedrooms * 2.4, width: 9 + bedrooms, floors, basement, bedrooms, masterSuite: bedrooms >= 3 });
-        const v = validateLayout(L);
+        const L = 10 + bedrooms * 2.4, W = 9 + bedrooms;
+        const layout = residentialLayout({ length: L, width: W, floors, basement, bedrooms, masterSuite: bedrooms >= 3 });
+        const v = validateLayout(layout, { L, W });
         assert.ok(v.ok, `bedrooms=${bedrooms} floors=${floors} basement=${basement}: ${v.errors.join('; ')}`);
-        assertFullyReachable(L);
-        assertNoOverlaps(L);
+        assertFullyReachable(layout);
+        assertNoOverlaps(layout);
       }
     }
+  }
+});
+
+test('residential: masterSuite never pushes the bedroom row past the footprint\'s far wall', () => {
+  // Regression: the master bedroom is 1.3x a normal bedroom cell wide. bedW used to be sized
+  // off plain `bedrooms`, undercounting that extra 0.3 cell, so the last bedroom and the hall
+  // bathroom landed past u = L (outside the exterior wall) whenever masterSuite was on.
+  for (const bedrooms of [3, 4, 5]) {
+    const L = 10 + bedrooms * 2.4, W = 9 + bedrooms;
+    const layout = residentialLayout({ length: L, width: W, floors: 1, bedrooms, masterSuite: true });
+    const bath = layout.rooms.find((r) => r.name === 'bathroom');
+    assert.ok(bath.u1 <= L + 1e-6, `hall bathroom u1=${bath.u1} exceeds footprint L=${L}`);
+    for (const r of layout.rooms) assert.ok(r.u1 <= L + 1e-6 && r.v1 <= W + 1e-6, `${r.name} sticks out of the footprint`);
   }
 });
 
@@ -154,6 +174,22 @@ function adjacent(a, b, eps = 1e-6) {
   const touchesV = (Math.abs(a.v1 - b.v0) < eps || Math.abs(b.v1 - a.v0) < eps) && a.u0 < b.u1 - eps && b.u0 < a.u1 - eps;
   return touchesU || touchesV;
 }
+
+// ------------------------------------------------------------------ church: property sweep
+
+test('church: every bathroom/accessory count and footprint size stays fully connected and in-bounds', () => {
+  for (const [L, W] of [[14, 24], [10, 18], [20, 40], [6, 10]]) {
+    for (const bathrooms of [1, 2, 3]) {
+      for (const accessoryRooms of [0, 1, 2]) {
+        const layout = churchLayout({ length: L, width: W, bathrooms, accessoryRooms });
+        const v = validateLayout(layout, { L, W });
+        assert.ok(v.ok, `L=${L} W=${W} bathrooms=${bathrooms} accessoryRooms=${accessoryRooms}: ${v.errors.join('; ')}`);
+        assertFullyReachable(layout);
+        assertNoOverlaps(layout);
+      }
+    }
+  }
+});
 
 // ------------------------------------------------------------------ layoutFromSpec glue
 

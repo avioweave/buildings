@@ -329,9 +329,10 @@ function updatePlanView() {
   const out = layoutFromSpec(lastSpec);
   if (!out) { el.hidden = true; return; }
   el.hidden = false;
-  drawPlan(el, out);
+  const bounds = lastSpec.frame ? { L: lastSpec.frame.L, W: lastSpec.frame.W } : null;
+  drawPlan(el, out, bounds);
 }
-function drawPlan(canvas, { family, layout }) {
+function drawPlan(canvas, { family, layout }, bounds) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = canvas.clientWidth || 300, ch = canvas.clientHeight || 260;
   canvas.width = cw * dpr; canvas.height = ch * dpr;
@@ -339,16 +340,20 @@ function drawPlan(canvas, { family, layout }) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
   const floors = [...new Set(layout.rooms.map((r) => r.floor))].sort((a, b) => a - b);
-  const L = Math.max(...layout.rooms.map((r) => r.u1)), W = Math.max(...layout.rooms.map((r) => r.v1));
+  // Use the building's real footprint (from the spec, not the max room edge) so a room that
+  // sticks out past the exterior wall is visible as drawing outside the footprint outline
+  // rather than silently rescaling the canvas to fit it.
+  const L = bounds?.L ?? Math.max(...layout.rooms.map((r) => r.u1)), W = bounds?.W ?? Math.max(...layout.rooms.map((r) => r.v1));
   const pad = 10, gap = 8, labelH = 16;
   const panelW = (cw - pad * 2 - gap * (floors.length - 1)) / floors.length;
   const scale = Math.min(panelW / L, (ch - pad * 2 - labelH) / W);
-  const v = validateLayout(layout);
+  const v = validateLayout(layout, bounds);
   ctx.font = '11px ui-monospace, monospace';
   floors.forEach((floor, fi) => {
     const ox = pad + fi * (panelW + gap), oy = pad + labelH;
     ctx.fillStyle = '#cdd8e0';
     ctx.fillText(floor === 0 ? 'Ground floor' : floor < 0 ? `Basement ${floor}` : `Floor ${floor}`, ox, pad + 10);
+    if (bounds && floor >= 0) { ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 1.5; ctx.strokeRect(ox, oy, L * scale, W * scale); }
     for (const r of layout.rooms.filter((x) => x.floor === floor)) {
       const x = ox + r.u0 * scale, y = oy + r.v0 * scale, w = (r.u1 - r.u0) * scale, h = (r.v1 - r.v0) * scale;
       ctx.fillStyle = ROOM_COLORS[r.kind] || '#777'; ctx.globalAlpha = 0.85; ctx.fillRect(x, y, w, h);

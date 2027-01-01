@@ -115,8 +115,12 @@ export function residentialLayout(o = {}) {
 
 function layoutBedroomRow({ rooms, doors, hallway, L, v0, v1, floor, bedrooms, masterSuite }) {
   const bathW = clamp(L * 0.16, 1.8, 2.6);
-  const cellCount = bedrooms + 1; // bedrooms + 1 shared/hall bathroom
-  const bedW = (L - bathW) / bedrooms;
+  // The master bedroom is 1.3x a normal cell wide (see below). Size every cell off that
+  // inflated total so the row's width sums to exactly L - bathW: using plain `bedrooms` as
+  // the divisor here under-counts the master's extra 0.3 cell, which pushed the last
+  // bedroom/bathroom past the footprint's far wall (u1 > L) whenever masterSuite is on.
+  const masterExtra = masterSuite ? 0.3 : 0;
+  const bedW = (L - bathW) / (bedrooms + masterExtra);
   let u = 0;
   const hallV = floor === hallway.floor ? (hallway.v1 === v0 ? hallway.v1 : hallway.v0) : hallway.v1;
   for (let i = 0; i < bedrooms; i++) {
@@ -248,14 +252,28 @@ export function roomsOverlap(a, b, eps = 1e-6) {
   return a.u0 < b.u1 - eps && b.u0 < a.u1 - eps && a.v0 < b.v1 - eps && b.v0 < a.v1 - eps;
 }
 
-/** Validate a room graph: every room reachable, no two rooms on the same floor overlap. */
-export function validateLayout(layout) {
+/**
+ * Validate a room graph: every room reachable, no two rooms on the same floor overlap, and
+ * every room stays inside the building's own footprint (0..L along u, 0..W along v) — a room
+ * with u1 > L or v1 > W would stick out through the exterior wall, which is just as invalid
+ * as an overlap even though it never collides with another room rectangle.
+ */
+export function validateLayout(layout, bounds) {
   const errors = [];
   const reachable = reachableIds(layout);
   for (const r of layout.rooms) if (!reachable.has(r.id)) errors.push(`room ${r.name} (${r.id}) is not reachable from the entry`);
   for (let i = 0; i < layout.rooms.length; i++) {
     for (let j = i + 1; j < layout.rooms.length; j++) {
       if (roomsOverlap(layout.rooms[i], layout.rooms[j])) errors.push(`rooms ${layout.rooms[i].name} and ${layout.rooms[j].name} overlap on floor ${layout.rooms[i].floor}`);
+    }
+  }
+  if (bounds) {
+    const eps = 1e-6;
+    for (const r of layout.rooms) {
+      if (r.kind === 'basement') continue; // basement is its own floor plate, sized off the footprint directly
+      if (r.u0 < -eps || r.v0 < -eps || r.u1 > bounds.L + eps || r.v1 > bounds.W + eps) {
+        errors.push(`room ${r.name} (${r.id}) extends outside the footprint (u ${r.u0.toFixed(3)}..${r.u1.toFixed(3)} of 0..${bounds.L}, v ${r.v0.toFixed(3)}..${r.v1.toFixed(3)} of 0..${bounds.W})`);
+      }
     }
   }
   return { ok: errors.length === 0, errors };

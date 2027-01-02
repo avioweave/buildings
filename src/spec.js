@@ -229,6 +229,7 @@ export function resolveSpec(input = {}) {
     default: ww = 0.95; wh = Math.min(floorRef * 0.5, 1.45); wpitch = cat === 'res' ? 3.0 : 2.8;
   }
   if (cat !== 'res' && winStyle === WIN.punched) { ww = 1.2; wh = Math.min(floorRef * 0.55, 1.9); }
+  if (type === 'jail' || type === 'prison') { ww = 0.5; wh = 1.3; wpitch = Math.max(1.6, wpitch * 0.55); } // narrow security slits, not a normal punched grid
   let groundStyle = T.ground != null ? T.ground : GROUND.same;
   if (zoning === 'mixed' && cat === 'com') groundStyle = GROUND.storefront;
   const storefront = eraTable.storefront || 'modern';

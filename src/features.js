@@ -39,6 +39,8 @@ export function addFeatures(ctx) {
   if (has('smokestack')) smokestack(ctx, rear || sides[0]);
   if (has('mast') && spec.featureFlags.mast) mast(ctx, rear || sides[0] || front);
   if (has('silo') && spec.featureFlags.silo && (sides[0] || rear)) silo(ctx, sides[0] || rear);
+  if (has('secureFence') && lod <= 2) secureFence(ctx);
+  if (has('guardTower')) guardTower(ctx, rear || sides[0] || front);
   if (has('barnDoors') && front && lod <= 2) barnDoors(ctx, front);
   if (has('penthouse') && ctx.flat) penthouse(ctx);
   if (has('helipad') && ctx.flat && lod <= 2) helipad(ctx);
@@ -64,6 +66,8 @@ export function addFeatures(ctx) {
     if (has('hayDoor') && front) hayDoor(ctx, front);
     if (has('barrels') && front && lod === 0) barrels(ctx, front);
     if (has('patio') && front && lod === 0) patio(ctx, front);
+    if (has('tollWindow') && front) tollWindow(ctx, front);
+    if (has('boomGate') && front) boomGate(ctx, front);
   }
 }
 
@@ -319,6 +323,100 @@ function silo(ctx, wf) {
   const n = lod <= 1 ? 5 : 3;
   for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI / 2; prof.push([r * 1.03 * Math.cos(a), h + spec.sink + r * 0.7 * Math.sin(a)]); }
   kit.lathe([p[0], gy, p[2]], prof, seg);
+}
+
+/** Perimeter security fence (jail/prison): posts, two rails, and a razor-wire silhouette on top, with a gap at
+ * the front edge for the entrance drive. Mirrors the cemetery fence's structure but taller and barbed. */
+function secureFence(ctx) {
+  const { spec, kit, lod } = ctx;
+  const margin = Math.max(5, Math.sqrt(spec.area) * 0.18);
+  const ring = offsetRing(spec.outer, -margin); // negative d = outward (offsetRing shrinks on positive d)
+  if (!ring || ring.length < 3) return;
+  const postH = 3.4;
+  const fe = spec.frontEdge < ring.length ? spec.frontEdge : 0;
+  kit.surface(L.metalDark, 0x2b2d2f);
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length];
+    const len = dist(a, b);
+    if (len < 0.5) continue;
+    const t = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const segs = i === fe ? [[0, Math.max(0, len / 2 - 3.5)], [Math.min(len, len / 2 + 3.5), len]] : [[0, len]];
+    for (const [s0, s1] of segs) {
+      if (s1 - s0 < 0.4) continue;
+      const P = (s, y) => [a[0] + t[0] * s, ground(ctx, a[0] + t[0] * s, a[1] + t[1] * s) + y, a[1] + t[1] * s];
+      kit.surface(L.metalDark, 0x2b2d2f);
+      kit.beam(P(s0, postH), P(s1, postH), 0.04);
+      kit.beam(P(s0, postH * 0.5), P(s1, postH * 0.5), 0.04);
+      kit.beam(P(s0, 0), P(s1, 0), 0.04);
+      const np = Math.max(1, Math.round((s1 - s0) / 3));
+      for (let k = 0; k <= np; k++) { const s = s0 + (s1 - s0) * k / np; kit.beam(P(s, -0.1), P(s, postH + 0.05), 0.06); }
+      if (lod <= 1) {
+        // razor-wire coil silhouette (zigzag stand-in, not a real helix) riding the top rail
+        kit.surface(L.metalDark, 0x8d969c);
+        const coils = Math.max(2, Math.round((s1 - s0) / 1.4));
+        for (let c = 0; c < coils; c++) {
+          const sc = s0 + (s1 - s0) * (c + 0.5) / coils;
+          const p0 = P(sc - 0.45, postH + 0.05), p1 = P(sc, postH + 0.42), p2 = P(sc + 0.45, postH + 0.05);
+          kit.beam(p0, p1, 0.02); kit.beam(p1, p2, 0.02);
+        }
+      }
+    }
+  }
+}
+
+/** Corner watchtower (jail/prison): a concrete/steel shaft with a cantilevered glazed cab and a spotlight. */
+function guardTower(ctx, wf) {
+  if (!wf) return;
+  const { spec, kit, lod } = ctx;
+  const s = 2.2;
+  const shaftTop = Math.max(spec.E + 5, 10);
+  const o = wp(ctx, wf, Math.min(wf.len - s, s * 1.3), -spec.sink, s * 1.8); // stand-off from the wall, not flush
+  kit.surface(L.concrete, 0xb5b1a8);
+  kit.cylinder(o, s * 0.32, shaftTop + spec.sink, lod <= 1 ? 8 : 6);
+  const cabY = ctx.y0 + shaftTop;
+  const ry = ryOf(wf.t);
+  kit.surface(L.metalPanel, 0x7a828a);
+  kit.boxAt(o[0], cabY + 1.0, o[2], s * 1.5, 2.0, s * 1.5, ry);
+  if (lod <= 2) {
+    kit.surface(L.paint, 0x2a3a44, KIND.glass);
+    kit.boxAt(o[0], cabY + 1.1, o[2], s * 1.3, 0.8, s * 1.3 + 0.02, ry);
+  }
+  kit.surface(spec.roof.layer === L.membrane ? L.standingSeam : spec.roof.layer, 0x5d6266);
+  spire(kit, [o[0], cabY + 2.0, o[2]], s * 0.95, 1.1, ry, 4);
+  withProfile(ctx, 5, () => { kit.surface(L.paint, 0xf4f8ff, KIND.lamp); kit.boxAt(o[0], cabY + 2.15, o[2], 0.3, 0.2, 0.3, ry); });
+  ctx.roofTop = Math.max(ctx.roofTop, shaftTop + 3.2);
+}
+
+/** Small glazed walk-up window with an awning (park gatehouse / toll booth). */
+function tollWindow(ctx, wf) {
+  const { spec, kit } = ctx;
+  const w = Math.min(1.4, wf.len * 0.55), h = 1.0, v = 1.0;
+  kit.surface(L.paint, 0x2a3a44, KIND.glass);
+  wallBox(ctx, wf, wf.len / 2, v, w, h, 0.04, 0.02, { skip: ['back'] });
+  kit.surface(L.metalDark, 0xcfcac0);
+  wallBox(ctx, wf, wf.len / 2, v + h + 0.05, w + 0.4, 0.08, 0.5, 0.3, { skip: ['back'] });
+  void spec;
+}
+
+/** Striped boom gate beside the booth (park gatehouse / toll booth), raised as if waving a car through. */
+function boomGate(ctx, wf) {
+  const { kit } = ctx;
+  const post = wp(ctx, wf, -1.2, 0, 2.2);
+  const gy = ground(ctx, post[0], post[2]);
+  kit.surface(L.paint, 0xf2f2ee);
+  kit.boxAt(post[0], gy + 0.55, post[2], 0.2, 1.1, 0.2, ryOf(wf.t));
+  const pivot = [post[0], gy + 1.02, post[2]];
+  const ang = 40 * D2R, armLen = 3.0;
+  const tip = [pivot[0] + wf.n[0] * armLen * Math.cos(ang), pivot[1] + armLen * Math.sin(ang), pivot[2] + wf.n[1] * armLen * Math.cos(ang)];
+  for (let i = 0; i < 6; i++) {
+    const t0 = i / 6, t1 = (i + 1) / 6;
+    kit.surface(L.paint, i % 2 ? 0xd94a3a : 0xf2f2ee);
+    kit.beam(
+      [pivot[0] + (tip[0] - pivot[0]) * t0, pivot[1] + (tip[1] - pivot[1]) * t0, pivot[2] + (tip[2] - pivot[2]) * t0],
+      [pivot[0] + (tip[0] - pivot[0]) * t1, pivot[1] + (tip[1] - pivot[1]) * t1, pivot[2] + (tip[2] - pivot[2]) * t1],
+      0.06,
+    );
+  }
 }
 
 function barnDoors(ctx, wf) {

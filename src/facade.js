@@ -43,6 +43,9 @@ export function wallFacade(spec, wall, topV) {
     } else if (T.groundFront === 'hangarDoor') {
       ground = GROUND.hangarDoor; doorC = len / 2; doorW = Math.max(3, len - 1.4);
     } else if (T.groundFront === 'apparatus') {
+      // Bay count/width is one fixed guess (~4.6 m pitch, 1 m shader "doorW" marker just for the door-blocking
+      // logic below) for a standard engine/ladder. A real tiller or tractor-drawn aerial needs one bay noticeably
+      // longer and taller for a straight pull-through; that's future work (per-bay size list), not done here.
       ground = GROUND.apparatus;
       const bays = Math.max(1, Math.min(4, Math.floor((len - 3) / 4.6)));
       count = bays + 1; pitch = len / count;
